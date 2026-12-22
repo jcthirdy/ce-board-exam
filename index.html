@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CE BOARD EXAM</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px;line-height:1.5}
+button,select{display:block;width:100%;margin:8px 0;padding:12px;font-size:1rem;border:1px solid #888;border-radius:8px;background:#fff;color:#111;text-align:left}
+.right{background:#cdeccd}.wrong{background:#f4c7c3}
+</style>
+</head>
+<body>
+<h1>CE BOARD EXAM</h1>
+<label for="subject">Subject</label>
+<select id="subject"></select>
+<div id="quiz" aria-live="polite"></div>
+<script src="questions.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const add = (tag, text) => { const e = document.createElement(tag); e.textContent = text; $("quiz").appendChild(e); return e; };
+let set, n, score;
+["All", ...new Set(QUESTIONS.map(q => q[0]))].forEach(s => $("subject").add(new Option(s)));
+function start() {
+  const s = $("subject").value;
+  set = shuffle(QUESTIONS.filter(q => s === "All" || q[0] === s));
+  n = score = 0;
+  show();
+}
+function show() {
+  $("quiz").textContent = "";
+  if (n === set.length) {
+    add("h2", "Score: " + score + " / " + set.length);
+    add("button", "Try again").onclick = start;
+    return;
+  }
+  const [, text, choices, why] = set[n];
+  add("p", (n + 1) + " of " + set.length + ". " + text);
+  const buttons = shuffle([...choices]).map(c => { const b = add("button", c); b.onclick = () => answer(b); return b; });
+  function answer(picked) {
+    const ok = picked.textContent === choices[0];
+    if (ok) score++;
+    buttons.forEach(b => { b.disabled = true; if (b.textContent === choices[0]) b.className = "right"; });
+    if (!ok) picked.className = "wrong";
+    add("p", (ok ? "Correct. " : "Not quite. ") + why);
+    add("button", "Next").onclick = () => { n++; show(); };
+  }
+}
+$("subject").onchange = start;
+start();
+</script>
+</body>
+</html>
