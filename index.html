@@ -23,9 +23,11 @@ h2{text-align:center;margin:40px 0 20px}
 .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 6px 20px rgba(13,27,51,.06);display:flex;flex-direction:column;gap:8px}
 .card h3{margin:0;font-size:1.05rem}.card button{margin-top:auto}
 .muted{color:var(--mute);font-size:.92rem}
-button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:13px 18px}
+button,input{font:inherit;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:13px 18px}
+button{cursor:pointer}
 button:hover{border-color:var(--blue)}
 button:disabled{cursor:default;opacity:.5;border-color:var(--line)}
+input{width:100%;text-align:center}
 .setbar,.center{margin-bottom:16px;text-align:center}
 .primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
 .quiz{max-width:640px;margin:0 auto;padding:16px 20px 40px}
@@ -37,7 +39,7 @@ button:disabled{cursor:default;opacity:.5;border-color:var(--line)}
 .bar i{display:block;height:100%;width:100%;background:var(--blue)}
 .bar u{position:absolute;top:0;bottom:0;left:70%;width:3px;background:var(--navy)}
 .low #timer{color:#b3261e}.low .bar i{background:#b3261e}
-.palette{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.palette{display:flex;flex-wrap:wrap;gap:6px;margin-top:20px}
 .palette button{padding:4px 0;width:40px}
 .palette .done{background:var(--blue);color:#fff}
 .palette .skip{background:#ffe2a8;border-color:var(--accent)}
@@ -61,50 +63,60 @@ footer{text-align:center;padding:32px 20px;color:var(--mute);font-size:.85rem}
 <main id="app"></main>
 <footer>Unofficial practice exam. Not affiliated with or endorsed by the PRC.</footer>
 <script src="questions.js"></script>
+<script src="generator.js"></script>
 <script>
-// Listed in exam schedule order. Hours and weights follow the CE Licensure Exam program.
+// Listed in exam schedule order. Item counts follow the PRC table of specifications (2022).
 const SUBJECTS = [
   { key: "Structural", short: "Structural", name: "Principles of Structural Analysis and Design", weight: 35, hours: 6, when: "Day 1, 8:00 AM to 2:00 PM" },
   { key: "Math & Surveying", short: "Math and Surveying", name: "Applied Math, Surveying, Transportation and Construction Management", weight: 35, hours: 5, when: "Day 2, 8:00 AM to 1:00 PM" },
   { key: "Hydraulics & Geotech", short: "Hydraulics and Geotech", name: "Hydraulics and Principles of Geotechnical Engineering", weight: 30, hours: 4, when: "Day 2, 2:00 PM to 6:00 PM" }
 ];
-// Mock time keeps the real 6 : 5 : 4 ratio. Change this number to give more or less time.
-const MIN_PER_HOUR = 3;
+// Short practice keeps the same ratios: a fifth of the items, and 3 minutes for every real hour.
+const MODES = {
+  full: { label: "Full length", items: s => COUNTS[s.key], minutes: s => s.hours * 60 },
+  short: { label: "Short practice", items: s => COUNTS[s.key] / 5, minutes: s => s.hours * 3 }
+};
 // Beep every second once this many seconds are left.
 const WARN = 20;
 // Question sets, and how many times a reviewee may switch sets in any 7 days.
 const SETS = ["A", "B", "C"];
 const LIMIT = 2;
 const WEEK = 7 * 24 * 60 * 60 * 1000;
-const STORE = "ce-mock-set", SCORE_STORE = "ce-mock-scores";
+const STORE = "ce-mock-set", SCORE_STORE = "ce-mock-scores", NAME_STORE = "ce-mock-name", PROGRESS_STORE = "ce-mock-progress";
 const app = document.getElementById("app");
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const el = (parent, tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; parent.appendChild(e); return e; };
 const btn = (parent, text, action, cls) => { const b = el(parent, "button", text, cls); b.type = "button"; b.onclick = action; return b; };
-const minutes = s => s.hours * MIN_PER_HOUR;
-const clockText = sec => Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+const two = x => String(x).padStart(2, "0");
+const clockText = sec => sec >= 3600 ? Math.floor(sec / 3600) + ":" + two(Math.floor(sec / 60) % 60) + ":" + two(sec % 60) : Math.floor(sec / 60) + ":" + two(sec % 60);
 const scores = {};
 let clock = null;
 
-// Saved in this browser only, so the set, the limit and the scores survive a page reload.
-let saved = { set: 0, used: [] };
+// Saved in this browser only, so the set, name, scores and an unfinished exam survive a page reload.
+let saved = { set: 0, used: [] }, mode = "full", userName = "", progress = null;
 function store(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
+function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
 function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(STORE));
-    if (s && SETS[s.set] && Array.isArray(s.used)) saved = s;
-  } catch (e) {}
+  const s = read(STORE);
+  if (s && SETS[s.set] && Array.isArray(s.used)) saved = s;
 }
-function loadScores() {
-  try {
-    const s = JSON.parse(localStorage.getItem(SCORE_STORE));
-    if (s && s.set === saved.set) SUBJECTS.forEach(x => { const r = s.scores[x.key]; if (r && typeof r.pct === "number") scores[x.key] = r; });
-  } catch (e) {}
+function loadRest() {
+  const s = read(SCORE_STORE);
+  if (s && s.set === saved.set && MODES[s.mode]) {
+    mode = s.mode;
+    SUBJECTS.forEach(x => { const r = s.scores[x.key]; if (r && typeof r.pct === "number") scores[x.key] = r; });
+  }
+  const n = read(NAME_STORE);
+  if (typeof n === "string") userName = n;
+  const p = read(PROGRESS_STORE);
+  if (p && p.set === saved.set && MODES[p.mode] && Array.isArray(p.questions)) progress = p;
 }
-const saveScores = () => store(SCORE_STORE, { set: saved.set, scores });
+const saveScores = () => store(SCORE_STORE, { set: saved.set, mode, scores });
 const clearScores = () => { for (const key in scores) delete scores[key]; saveScores(); };
+const dropProgress = () => { progress = null; store(PROGRESS_STORE, null); };
 const usedThisWeek = () => saved.used.filter(t => Date.now() - t < WEEK);
-const currentSet = () => QUESTIONS.filter(q => (q[4] || "A") === SETS[saved.set]);
+const built = {};
+const currentSet = () => built[saved.set] || (built[saved.set] = buildSet(SETS[saved.set], QUESTIONS));
 const itemsOf = s => currentSet().filter(q => q[0] === s.key);
 const taken = () => SUBJECTS.filter(s => s.key in scores);
 const average = () => SUBJECTS.reduce((t, s) => t + scores[s.key].pct * s.weight / 100, 0);
@@ -127,14 +139,41 @@ function newSet() {
   load();
   const used = usedThisWeek();
   if (used.length >= LIMIT) return home();
-  if (!confirm("Switch to a new set of questions? This uses 1 of your " + LIMIT + " refreshes for the week and clears your scores.")) return;
+  if (!confirm("Switch to a new set of questions? This uses 1 of your " + LIMIT + " refreshes for the week and clears your scores and any unfinished exam.")) return;
   saved = { set: (saved.set + 1) % SETS.length, used: [...used, Date.now()] };
   store(STORE, saved);
+  clearScores();
+  dropProgress();
+  home();
+}
+
+function setMode(next) {
+  if (next === mode) return;
+  if (taken().length && !confirm("Changing the exam length clears your current scores. Continue?")) return;
+  mode = next;
   clearScores();
   home();
 }
 
+// The result letter needs a name, so ask for it before any exam starts.
+function needName() {
+  if (userName) return false;
+  home();
+  const input = document.getElementById("name");
+  document.getElementById("nameNote").textContent = "Please enter your name first.";
+  input.scrollIntoView({ block: "center" });
+  input.focus();
+  return true;
+}
+const replaceProgress = () => !progress || confirm("You have an unfinished exam. Start a new one and lose it?");
+
+function start(s, full) {
+  if (needName() || !replaceProgress()) return;
+  exam(s, full);
+}
+
 function fullMock() {
+  if (needName() || !replaceProgress()) return;
   if (taken().length && !confirm("Start a new full mock exam? Your current scores will be cleared.")) return;
   clearScores();
   exam(SUBJECTS[0], true);
@@ -143,6 +182,7 @@ function fullMock() {
 function home() {
   clearInterval(clock);
   app.textContent = "";
+  const m = MODES[mode];
   const hero = el(app, "header", "", "hero"), h = el(hero, "div", "", "wrap");
   el(h, "div", "FOR FUTURE CIVIL ENGINEERS", "tag");
   el(h, "h1", "Civil Engineering Mock Board Exam");
@@ -150,16 +190,41 @@ function home() {
   el(h, "a", "Start reviewing", "cta").href = "#subjects";
   el(h, "a", "Community blog and suggestions", "blog").href = "#community";
   const stats = el(h, "div", "", "stats");
-  const total = SUBJECTS.reduce((t, s) => t + minutes(s), 0);
-  [[SUBJECTS.length, "subjects"], [QUESTIONS.length, "questions"], [total + " min", "full mock"]].forEach(([n, label]) => {
+  const totalItems = SUBJECTS.reduce((t, s) => t + m.items(s), 0);
+  const totalHours = SUBJECTS.reduce((t, s) => t + m.minutes(s), 0);
+  [[SUBJECTS.length, "subjects"], [totalItems, "items per exam"], [mode === "full" ? totalHours / 60 + " hrs" : totalHours + " min", "exam time"]].forEach(([n, label]) => {
     const d = el(stats, "div"); el(d, "b", String(n)); el(d, "span", label);
   });
 
   const main = el(app, "section", "", "wrap"); main.id = "subjects";
   el(main, "h2", "Take the exam");
+  const who = el(main, "div", "", "card center");
+  el(who, "label", "Enter your name (it goes on your result letter)").htmlFor = "name";
+  const input = el(who, "input");
+  input.id = "name"; input.maxLength = 60; input.autocomplete = "name"; input.placeholder = "Your name"; input.value = userName;
+  input.oninput = () => { userName = input.value.trim(); store(NAME_STORE, userName); document.getElementById("nameNote").textContent = ""; };
+  el(who, "div", "", "wrong").id = "nameNote";
+  el(who, "div", "Your name stays in this browser.", "muted");
+
+  if (progress) {
+    const s = SUBJECTS.find(x => x.key === progress.key), left = Math.max(0, Math.ceil((progress.end - Date.now()) / 1000));
+    const c = el(main, "div", "", "card center");
+    el(c, "strong", "Unfinished exam: " + s.short);
+    el(c, "div", left ? "Time left: " + clockText(left) + " (the clock keeps running)" : "Time is up. Resume to see your score.", "muted");
+    btn(c, "Resume", () => { if (!needName()) exam(s, progress.full, progress); }, "primary");
+    btn(c, "Discard", () => { if (confirm("Discard the unfinished exam?")) { dropProgress(); home(); } });
+  }
+
+  const length = el(main, "div", "", "card center");
+  el(length, "strong", "Exam length");
+  Object.entries(MODES).forEach(([key, v]) => {
+    const items = SUBJECTS.map(s => v.items(s)).join(" + ");
+    btn(length, v.label + " (" + items + " items)", () => setMode(key), key === mode ? "primary" : "").setAttribute("aria-pressed", key === mode);
+  });
+
   const full = el(main, "div", "", "card center");
   el(full, "strong", "Full mock exam: all 3 subjects in schedule order");
-  el(full, "div", total + " minutes in total. You can rest between subjects.", "muted");
+  el(full, "div", totalItems + " items. You can rest between subjects.", "muted");
   btn(full, "Start full mock exam", fullMock, "primary");
   if (taken().length) btn(full, "Score dashboard", dashboard);
 
@@ -173,28 +238,28 @@ function home() {
   SUBJECTS.forEach(s => {
     const c = el(grid, "article", "", "card");
     el(c, "h3", s.name);
-    el(c, "div", s.weight + "% · " + itemsOf(s).length + " items · " + minutes(s) + " minutes", "muted");
+    el(c, "div", s.weight + "% · " + m.items(s) + " items · " + (mode === "full" ? s.hours + " hours" : m.minutes(s) + " minutes"), "muted");
     if (s.key in scores) el(c, "strong", "Your score: " + scores[s.key].pct.toFixed(0) + "%");
-    btn(c, s.key in scores ? "Retake" : "Start", () => exam(s), "primary");
+    btn(c, s.key in scores ? "Retake" : "Start", () => start(s), "primary");
   });
 
   el(main, "h2", "Exam schedule");
   const table = el(el(main, "div", "", "scroll"), "table");
-  [["Real schedule", "Subject", "Real time", "Mock time"],
-   ["Day 1, 7:00 to 7:45 AM", "Forms and calculator inspection", "45 min", "none"],
-   ...SUBJECTS.map(s => [s.when, s.name, s.hours + " hours", minutes(s) + " min"])].forEach((cells, i) => {
+  [["Real schedule", "Subject", "Items", "Real time", "Short practice"],
+   ["Day 1, 7:00 to 7:45 AM", "Forms and calculator inspection", "none", "45 min", "none"],
+   ...SUBJECTS.map(s => [s.when, s.name, String(COUNTS[s.key]), s.hours + " hours", MODES.short.items(s) + " items, " + MODES.short.minutes(s) + " min"])].forEach((cells, i) => {
     const tr = el(table, "tr");
     cells.forEach(t => el(tr, i ? "td" : "th", t));
   });
 
   el(main, "h2", "How it works");
   const how = el(main, "div", "", "grid");
-  [["1. Start", "The subject clock starts right away."],
+  [["1. Start", "Enter your name, pick a length, and the subject clock starts right away."],
    ["2. Answer or skip", "Move back and forth, and return to skipped questions before you submit."],
    ["3. Review", "See your score, the solutions, your dashboard and your result letter."]].forEach(([t, d]) => {
     const c = el(how, "article", "", "card"); el(c, "h3", t); el(c, "div", d, "muted");
   });
-  el(main, "p", "Passing: general average of 70%, with no subject below 50%. The shortened times are for practice only.", "muted");
+  el(main, "p", "Passing: general average of 70%, with no subject below 50%. Many items are variations of the same formulas with different numbers.", "muted");
   community(main);
 }
 
@@ -240,13 +305,17 @@ function link(parent, text, href, cls) {
   return a;
 }
 
-function exam(s, full) {
+// resume is a saved unfinished exam, or nothing for a new one.
+function exam(s, full, resume) {
   initAudio();
   clearInterval(clock);
-  const set = shuffle(itemsOf(s)).map(q => ({ text: q[1], correct: q[2][0], choices: shuffle([...q[2]]), why: q[3], picked: null, seen: false }));
-  const limit = minutes(s) * 60, end = Date.now() + limit * 1000;
-  let n = 0, onlySkipped = false, lastBeep = null, top, timer, fill;
+  const set = resume ? resume.questions : shuffle(itemsOf(s).slice()).slice(0, MODES[mode].items(s))
+    .map(q => ({ text: q[1], correct: q[2][0], choices: shuffle([...q[2]]), why: q[3], picked: null, seen: false }));
+  if (resume) mode = resume.mode;
+  const limit = MODES[mode].minutes(s) * 60, end = resume ? resume.end : Date.now() + limit * 1000;
+  let n = resume ? resume.n : 0, onlySkipped = false, lastBeep = null, top, timer, fill;
 
+  const keep = () => { progress = { set: saved.set, mode, key: s.key, full: !!full, end, n, questions: set }; store(PROGRESS_STORE, progress); };
   const secondsLeft = () => Math.max(0, Math.ceil((end - Date.now()) / 1000));
   function paint() {
     const sec = secondsLeft();
@@ -283,18 +352,15 @@ function exam(s, full) {
   }
   function quit() {
     if (!confirm("Quit this subject? Your answers here will be lost.")) return;
+    dropProgress();
     home();
   }
   function show() {
     const q = set[n];
     q.seen = true;
+    keep();
     const box = header();
-    const palette = el(top, "div", "", "palette");
-    set.forEach((x, i) => {
-      const state = x.picked !== null ? "done" : x.seen ? "skip" : "";
-      btn(palette, String(i + 1), () => go(i), (state + (i === n ? " now" : "")).trim()).setAttribute("aria-label", "Question " + (i + 1) + (x.picked !== null ? ", answered" : ", not answered"));
-    });
-    el(box, "p", (n + 1) + ". " + q.text, "question");
+    el(box, "p", (n + 1) + " of " + set.length + ". " + q.text, "question");
     q.choices.forEach(c => {
       btn(box, c, () => { q.picked = c; show(); }, "choice" + (q.picked === c ? " picked" : "")).setAttribute("aria-pressed", q.picked === c);
     });
@@ -303,6 +369,11 @@ function exam(s, full) {
     btn(box, "Submit subject", check);
     btn(box, soundOn ? "Sound: on" : "Sound: off", () => { soundOn = !soundOn; show(); });
     btn(box, "Quit", quit);
+    const palette = el(box, "div", "", "palette");
+    set.forEach((x, i) => {
+      const state = x.picked !== null ? "done" : x.seen ? "skip" : "";
+      btn(palette, String(i + 1), () => go(i), (state + (i === n ? " now" : "")).trim()).setAttribute("aria-label", "Question " + (i + 1) + (x.picked !== null ? ", answered" : ", not answered"));
+    });
   }
   function check() {
     const box = header(), open = skipped();
@@ -317,6 +388,7 @@ function exam(s, full) {
   }
   function submit(timeUp) {
     clearInterval(clock);
+    dropProgress();
     const right = set.filter(q => q.picked === q.correct).length;
     scores[s.key] = { right, total: set.length, pct: 100 * right / set.length, skipped: skipped().length, seconds: Math.min(limit, Math.round((limit * 1000 - (end - Date.now())) / 1000)) };
     saveScores();
@@ -326,7 +398,7 @@ function exam(s, full) {
     const i = SUBJECTS.indexOf(s);
     const nextSubject = full ? SUBJECTS[i + 1]
       : [...SUBJECTS.slice(i + 1), ...SUBJECTS.slice(0, i)].find(x => !(x.key in scores));
-    if (nextSubject) btn(box, "Next subject: " + nextSubject.short, () => exam(nextSubject, full), "primary");
+    if (nextSubject) btn(box, "Next subject: " + nextSubject.short, () => start(nextSubject, full), "primary");
     btn(box, "Score dashboard", dashboard, nextSubject ? "" : "primary");
     btn(box, "Choose another subject", () => { home(); document.getElementById("subjects").scrollIntoView(); });
     set.forEach((q, k) => {
@@ -340,15 +412,17 @@ function exam(s, full) {
   show();
   clock = setInterval(tick, 200);
   window.scrollTo(0, 0);
+  tick();
 }
 
 function dashboard() {
   clearInterval(clock);
   app.textContent = "";
   const main = el(app, "section", "", "wrap");
-  el(main, "h2", "Score dashboard · Set " + SETS[saved.set]);
+  el(main, "h2", "Score dashboard · Set " + SETS[saved.set] + " · " + MODES[mode].label);
   const done = taken().length === SUBJECTS.length;
   const summary = el(main, "div", "", "card center");
+  if (userName) el(summary, "strong", userName);
   el(summary, "div", "General average", "muted");
   el(summary, "div", done ? average().toFixed(2) + "%" : "—", "big");
   if (done) el(summary, "strong", passedExam() ? "PASSED" : "DID NOT PASS", passedExam() ? "right" : "wrong");
@@ -363,7 +437,7 @@ function dashboard() {
     el(bar, "i").style.width = (r ? r.pct : 0) + "%";
     el(bar, "u").title = "Passing mark: 70%";
     if (r) el(c, "div", r.right + " of " + r.total + " correct · " + r.skipped + " skipped · time used " + clockText(r.seconds), "muted");
-    btn(c, r ? "Retake" : "Start", () => exam(s), "primary");
+    btn(c, r ? "Retake" : "Start", () => start(s), "primary");
   });
 
   if (done) letter(main);
@@ -377,7 +451,7 @@ function letter(main) {
   const c = el(main, "article", "", "card letter");
   el(c, "strong", "PRACTICE RESULT LETTER. NOT A PRC DOCUMENT.", "muted");
   el(c, "div", new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }));
-  el(c, "div", "Dear Future Engineer,");
+  el(c, "div", "Dear " + (userName || "Future Engineer") + ",");
   el(c, "p", passed
     ? "Congratulations! You passed this mock board exam with a general average of " + average().toFixed(2) + "%."
     : "We are sorry to tell you that you did not pass this mock board exam. Your general average is " + average().toFixed(2) + "%. Passing needs 70%, with no subject below 50%.");
@@ -390,7 +464,7 @@ function letter(main) {
 }
 
 load();
-loadScores();
+loadRest();
 home();
 </script>
 </body>
