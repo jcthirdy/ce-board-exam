@@ -3,101 +3,155 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Free timed mock board exam for future civil engineers, with a countdown on every question.">
 <title>Civil Engineering Mock Board Exam</title>
 <style>
-body{font-family:system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px;line-height:1.5;background:#fff;color:#111}
-h1{font-size:1.5rem}
-button{display:block;width:100%;margin:8px 0;padding:12px;font-size:1rem;border:1px solid #888;border-radius:8px;background:#fff;color:#111;text-align:left}
-.picked{background:#cfe0ff;border-color:#2457c5}.right{color:#146c2e}.wrong{color:#b3261e}
-#timer{position:sticky;top:0;background:#111;color:#fff;padding:8px 12px;border-radius:8px;font-size:1.2rem}
-small{color:#555}
+:root{--navy:#0d1b33;--accent:#ffb020;--blue:#2457c5;--bg:#f5f7fb;--ink:#14213d;--mute:#5b6478;--line:#dde3ee}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.55;background:var(--bg);color:var(--ink)}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+.hero{background:var(--navy) linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px) 0 0/28px 28px;color:#fff;text-align:center;padding:64px 0}
+.hero .tag{color:var(--accent);font-weight:700}
+.hero h1{font-size:clamp(2rem,7vw,3.4rem);line-height:1.1;margin:10px 0 16px}
+.hero p{max-width:560px;margin:0 auto 26px;color:#c8d2e6}
+.cta{display:inline-block;background:var(--accent);color:var(--navy);font-weight:800;padding:14px 28px;border-radius:999px;text-decoration:none}
+.stats{display:flex;justify-content:center;gap:36px;margin-top:36px;flex-wrap:wrap}
+.stats b{display:block;font-size:1.8rem}.stats span{color:#c8d2e6;font-size:.9rem}
+h2{text-align:center;margin:40px 0 20px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 6px 20px rgba(13,27,51,.06);display:flex;flex-direction:column;gap:8px}
+.card h3{margin:0;font-size:1.05rem}.card button{margin-top:auto}
+.muted{color:var(--mute);font-size:.92rem}
+button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:13px 18px}
+button:hover{border-color:var(--blue)}
+.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+.quiz{max-width:640px;margin:0 auto;padding:16px 20px 40px}
+.top{position:sticky;top:0;background:var(--bg);padding:12px 0;z-index:1}
+.row{display:flex;justify-content:space-between;align-items:center;font-weight:700}
+#timer{font-size:1.6rem;font-variant-numeric:tabular-nums}
+.bar{height:10px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:100%;background:var(--blue)}
+.low #timer{color:#b3261e}.low .bar i{background:#b3261e}
+.question{font-size:1.2rem;font-weight:600;margin:18px 0}
+.choice{display:block;width:100%;margin:10px 0;text-align:left}
+.picked{background:#dfe9ff;border-color:var(--blue);box-shadow:0 0 0 2px var(--blue) inset}
+.result{margin:12px 0}.right{color:#146c2e}.wrong{color:#b3261e}
+footer{text-align:center;padding:32px 20px;color:var(--mute);font-size:.85rem}
 </style>
 </head>
 <body>
-<h1>Civil Engineering Mock Board Exam</h1>
-<div id="app" aria-live="polite"></div>
-<p><small>Unofficial practice exam. Not affiliated with or endorsed by the PRC.</small></p>
+<main id="app"></main>
+<footer>Unofficial practice exam. Not affiliated with or endorsed by the PRC.</footer>
 <script src="questions.js"></script>
 <script>
 // Hours and weights: PRC CE Licensure Exam program (2026).
-// Minutes per item assume 75 items per subject.
 const SUBJECTS = [
   { key: "Math & Surveying", name: "Applied Math, Surveying, Transportation and Construction Management", weight: 35, hours: 5 },
   { key: "Hydraulics & Geotech", name: "Hydraulics and Principles of Geotechnical Engineering", weight: 30, hours: 4 },
   { key: "Structural", name: "Principles of Structural Analysis and Design", weight: 35, hours: 6 }
 ];
+// Countdown per question, in seconds. Change this number to give more or less time.
+const SECONDS = 60;
 const app = document.getElementById("app");
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; app.appendChild(e); return e; };
+const el = (parent, tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; parent.appendChild(e); return e; };
 const scores = {};
 let clock = null;
 const itemsOf = s => QUESTIONS.filter(q => q[0] === s.key);
-const minutesOf = s => Math.ceil(itemsOf(s).length * s.hours * 60 / 75);
 
 function home() {
   clearInterval(clock);
   app.textContent = "";
-  add("p", "Pick a subject. The timer starts right away and the exam is submitted when time runs out.");
+  const hero = el(app, "header", "", "hero"), h = el(hero, "div", "", "wrap");
+  el(h, "div", "FOR FUTURE CIVIL ENGINEERS", "tag");
+  el(h, "h1", "Civil Engineering Mock Board Exam");
+  el(h, "p", "Practice under pressure. Every question has its own countdown, and when it hits zero you move to the next one.");
+  el(h, "a", "Start reviewing", "cta").href = "#subjects";
+  const stats = el(h, "div", "", "stats");
+  [[SUBJECTS.length, "subjects"], [QUESTIONS.length, "questions"], [SECONDS + "s", "per question"]].forEach(([n, label]) => {
+    const d = el(stats, "div"); el(d, "b", String(n)); el(d, "span", label);
+  });
+
+  const main = el(app, "section", "", "wrap"); main.id = "subjects";
+  el(main, "h2", "Pick a subject");
+  const grid = el(main, "div", "", "grid");
   SUBJECTS.forEach(s => {
-    const done = s.key in scores ? " | Your score: " + scores[s.key].toFixed(0) + "%" : "";
-    add("button", s.name + " (" + s.weight + "%) | " + itemsOf(s).length + " items, " + minutesOf(s) + " minutes" + done).onclick = () => exam(s);
+    const c = el(grid, "article", "", "card");
+    el(c, "h3", s.name);
+    el(c, "div", s.weight + "% of the general average · " + itemsOf(s).length + " items", "muted");
+    if (s.key in scores) el(c, "strong", "Your score: " + scores[s.key].toFixed(0) + "%");
+    el(c, "button", s.key in scores ? "Retake" : "Start", "primary").onclick = () => exam(s);
   });
   if (SUBJECTS.every(s => s.key in scores)) {
     const avg = SUBJECTS.reduce((t, s) => t + scores[s.key] * s.weight / 100, 0);
     const passed = Math.round(avg * 100) >= 7000 && SUBJECTS.every(s => scores[s.key] >= 50);
-    add("h2", "General average: " + avg.toFixed(2) + "% (" + (passed ? "PASSED" : "NOT YET PASSED") + ")");
+    el(main, "h2", "General average: " + avg.toFixed(2) + "% (" + (passed ? "PASSED" : "NOT YET PASSED") + ")");
   }
-  add("p", "Passing: general average of 70%, with no subject below 50%.");
-  add("p", "Real PRC time per subject: Math and Surveying 5 hours, Hydraulics and Geotech 4 hours, Structural 6 hours. This short version scales the time to the number of items.");
+
+  el(main, "h2", "How it works");
+  const how = el(main, "div", "", "grid");
+  [["1. Start", "The countdown begins as soon as the question appears."],
+   ["2. Answer", "Tap your choice, then Next. You cannot go back."],
+   ["3. Review", "See your score and the solution to every question."]].forEach(([t, d]) => {
+    const c = el(how, "article", "", "card"); el(c, "h3", t); el(c, "div", d, "muted");
+  });
+  el(main, "p", "Passing: general average of 70%, with no subject below 50%. The per-question countdown is for practice and is not a PRC rule.", "muted");
 }
 
 function exam(s) {
   const set = shuffle(itemsOf(s)).map(q => ({ text: q[1], correct: q[2][0], choices: shuffle([...q[2]]), why: q[3], picked: null }));
-  const end = Date.now() + minutesOf(s) * 60000;
-  let n = 0, timer;
-  const left = () => {
-    const sec = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-    timer.textContent = "Time left: " + Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
-    if (sec === 0) submit(true);
-  };
+  let n = 0;
   function show() {
+    clearInterval(clock);
     app.textContent = "";
-    timer = add("div", ""); timer.id = "timer";
-    const q = set[n];
-    add("p", (n + 1) + " of " + set.length + ". " + q.text);
-    q.choices.forEach(c => {
-      const b = add("button", c, q.picked === c ? "picked" : "");
-      b.setAttribute("aria-pressed", q.picked === c);
-      b.onclick = () => { q.picked = c; show(); };
+    const box = el(app, "div", "", "quiz"), top = el(box, "div", "", "top"), row = el(top, "div", "", "row");
+    el(row, "span", "Question " + (n + 1) + " of " + set.length);
+    const timer = el(row, "span"); timer.id = "timer";
+    const fill = el(el(top, "div", "", "bar"), "i");
+    const q = set[n], last = n === set.length - 1;
+    el(box, "p", q.text, "question");
+    const buttons = q.choices.map(c => {
+      const b = el(box, "button", c, "choice");
+      b.setAttribute("aria-pressed", "false");
+      b.onclick = () => {
+        q.picked = c;
+        buttons.forEach(x => { x.classList.toggle("picked", x === b); x.setAttribute("aria-pressed", x === b); });
+      };
+      return b;
     });
-    if (n > 0) add("button", "Previous").onclick = () => { n--; show(); };
-    if (n < set.length - 1) add("button", "Next").onclick = () => { n++; show(); };
-    const sub = add("button", "Submit exam");
-    let sure = false;
-    sub.onclick = () => {
-      const blank = set.filter(x => x.picked === null).length;
-      if (blank && !sure) { sure = true; sub.textContent = blank + " unanswered. Tap again to submit."; }
-      else submit(false);
+    const advance = () => { if (last) submit(); else { n++; show(); } };
+    el(box, "button", last ? "Finish" : "Next", "primary").onclick = advance;
+    el(box, "button", "Quit").onclick = home;
+    const end = Date.now() + SECONDS * 1000;
+    const tick = () => {
+      const ms = Math.max(0, end - Date.now()), sec = Math.ceil(ms / 1000);
+      timer.textContent = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+      fill.style.width = (ms / (SECONDS * 10)) + "%";
+      top.classList.toggle("low", sec <= 10);
+      if (ms === 0) advance();
     };
-    left();
+    clock = setInterval(tick, 200);
+    tick();
+    window.scrollTo(0, 0);
   }
-  function submit(timeUp) {
+  function submit() {
     clearInterval(clock);
     const right = set.filter(q => q.picked === q.correct).length;
     scores[s.key] = 100 * right / set.length;
     app.textContent = "";
-    add("h2", (timeUp ? "Time is up. " : "") + "Score: " + right + " / " + set.length + " (" + scores[s.key].toFixed(0) + "%)");
-    add("button", "Back to subjects").onclick = home;
+    const box = el(app, "div", "", "quiz");
+    el(box, "h2", "Score: " + right + " / " + set.length + " (" + scores[s.key].toFixed(0) + "%)");
+    el(box, "button", "Back to subjects", "primary").onclick = home;
     set.forEach((q, i) => {
-      add("p", (i + 1) + ". " + q.text);
-      add("p", "Your answer: " + (q.picked ?? "none"), q.picked === q.correct ? "right" : "wrong");
-      add("p", "Correct answer: " + q.correct + ". " + q.why);
+      const c = el(box, "div", "", "card result");
+      el(c, "strong", (i + 1) + ". " + q.text);
+      el(c, "div", "Your answer: " + (q.picked ?? "no answer"), q.picked === q.correct ? "right" : "wrong");
+      el(c, "div", "Correct answer: " + q.correct + ". " + q.why, "muted");
     });
     window.scrollTo(0, 0);
   }
   show();
-  clock = setInterval(left, 500);
-  window.scrollTo(0, 0);
 }
 home();
 </script>
