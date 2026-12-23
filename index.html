@@ -3,52 +3,103 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CE BOARD EXAM</title>
+<title>Civil Engineering Mock Board Exam</title>
 <style>
-body{font-family:system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px;line-height:1.5}
-button,select{display:block;width:100%;margin:8px 0;padding:12px;font-size:1rem;border:1px solid #888;border-radius:8px;background:#fff;color:#111;text-align:left}
-.right{background:#cdeccd}.wrong{background:#f4c7c3}
+body{font-family:system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px;line-height:1.5;background:#fff;color:#111}
+h1{font-size:1.5rem}
+button{display:block;width:100%;margin:8px 0;padding:12px;font-size:1rem;border:1px solid #888;border-radius:8px;background:#fff;color:#111;text-align:left}
+.picked{background:#cfe0ff;border-color:#2457c5}.right{color:#146c2e}.wrong{color:#b3261e}
+#timer{position:sticky;top:0;background:#111;color:#fff;padding:8px 12px;border-radius:8px;font-size:1.2rem}
+small{color:#555}
 </style>
 </head>
 <body>
-<h1>CE BOARD EXAM</h1>
-<label for="subject">Subject</label>
-<select id="subject"></select>
-<div id="quiz" aria-live="polite"></div>
+<h1>Civil Engineering Mock Board Exam</h1>
+<div id="app" aria-live="polite"></div>
+<p><small>Unofficial practice exam. Not affiliated with or endorsed by the PRC.</small></p>
 <script src="questions.js"></script>
 <script>
-const $ = id => document.getElementById(id);
+// Hours and weights: PRC CE Licensure Exam program (2026).
+// Minutes per item assume 75 items per subject.
+const SUBJECTS = [
+  { key: "Math & Surveying", name: "Applied Math, Surveying, Transportation and Construction Management", weight: 35, hours: 5 },
+  { key: "Hydraulics & Geotech", name: "Hydraulics and Principles of Geotechnical Engineering", weight: 30, hours: 4 },
+  { key: "Structural", name: "Principles of Structural Analysis and Design", weight: 35, hours: 6 }
+];
+const app = document.getElementById("app");
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const add = (tag, text) => { const e = document.createElement(tag); e.textContent = text; $("quiz").appendChild(e); return e; };
-let set, n, score;
-["All", ...new Set(QUESTIONS.map(q => q[0]))].forEach(s => $("subject").add(new Option(s)));
-function start() {
-  const s = $("subject").value;
-  set = shuffle(QUESTIONS.filter(q => s === "All" || q[0] === s));
-  n = score = 0;
+const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; app.appendChild(e); return e; };
+const scores = {};
+let clock = null;
+const itemsOf = s => QUESTIONS.filter(q => q[0] === s.key);
+const minutesOf = s => Math.ceil(itemsOf(s).length * s.hours * 60 / 75);
+
+function home() {
+  clearInterval(clock);
+  app.textContent = "";
+  add("p", "Pick a subject. The timer starts right away and the exam is submitted when time runs out.");
+  SUBJECTS.forEach(s => {
+    const done = s.key in scores ? " | Your score: " + scores[s.key].toFixed(0) + "%" : "";
+    add("button", s.name + " (" + s.weight + "%) | " + itemsOf(s).length + " items, " + minutesOf(s) + " minutes" + done).onclick = () => exam(s);
+  });
+  if (SUBJECTS.every(s => s.key in scores)) {
+    const avg = SUBJECTS.reduce((t, s) => t + scores[s.key] * s.weight / 100, 0);
+    const passed = Math.round(avg * 100) >= 7000 && SUBJECTS.every(s => scores[s.key] >= 50);
+    add("h2", "General average: " + avg.toFixed(2) + "% (" + (passed ? "PASSED" : "NOT YET PASSED") + ")");
+  }
+  add("p", "Passing: general average of 70%, with no subject below 50%.");
+  add("p", "Real PRC time per subject: Math and Surveying 5 hours, Hydraulics and Geotech 4 hours, Structural 6 hours. This short version scales the time to the number of items.");
+}
+
+function exam(s) {
+  const set = shuffle(itemsOf(s)).map(q => ({ text: q[1], correct: q[2][0], choices: shuffle([...q[2]]), why: q[3], picked: null }));
+  const end = Date.now() + minutesOf(s) * 60000;
+  let n = 0, timer;
+  const left = () => {
+    const sec = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    timer.textContent = "Time left: " + Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+    if (sec === 0) submit(true);
+  };
+  function show() {
+    app.textContent = "";
+    timer = add("div", ""); timer.id = "timer";
+    const q = set[n];
+    add("p", (n + 1) + " of " + set.length + ". " + q.text);
+    q.choices.forEach(c => {
+      const b = add("button", c, q.picked === c ? "picked" : "");
+      b.setAttribute("aria-pressed", q.picked === c);
+      b.onclick = () => { q.picked = c; show(); };
+    });
+    if (n > 0) add("button", "Previous").onclick = () => { n--; show(); };
+    if (n < set.length - 1) add("button", "Next").onclick = () => { n++; show(); };
+    const sub = add("button", "Submit exam");
+    let sure = false;
+    sub.onclick = () => {
+      const blank = set.filter(x => x.picked === null).length;
+      if (blank && !sure) { sure = true; sub.textContent = blank + " unanswered. Tap again to submit."; }
+      else submit(false);
+    };
+    left();
+  }
+  function submit(timeUp) {
+    clearInterval(clock);
+    const right = set.filter(q => q.picked === q.correct).length;
+    scores[s.key] = 100 * right / set.length;
+    app.textContent = "";
+    add("h2", (timeUp ? "Time is up. " : "") + "Score: " + right + " / " + set.length + " (" + scores[s.key].toFixed(0) + "%)");
+    add("button", "Back to subjects").onclick = home;
+    set.forEach((q, i) => {
+      add("p", (i + 1) + ". " + q.text);
+      add("p", "Your answer: " + (q.picked ?? "none"), q.picked === q.correct ? "right" : "wrong");
+      add("p", "Correct answer: " + q.correct + ". " + q.why);
+    });
+    window.scrollTo(0, 0);
+  }
   show();
+  clock = setInterval(left, 500);
+  window.scrollTo(0, 0);
 }
-function show() {
-  $("quiz").textContent = "";
-  if (n === set.length) {
-    add("h2", "Score: " + score + " / " + set.length);
-    add("button", "Try again").onclick = start;
-    return;
-  }
-  const [, text, choices, why] = set[n];
-  add("p", (n + 1) + " of " + set.length + ". " + text);
-  const buttons = shuffle([...choices]).map(c => { const b = add("button", c); b.onclick = () => answer(b); return b; });
-  function answer(picked) {
-    const ok = picked.textContent === choices[0];
-    if (ok) score++;
-    buttons.forEach(b => { b.disabled = true; if (b.textContent === choices[0]) b.className = "right"; });
-    if (!ok) picked.className = "wrong";
-    add("p", (ok ? "Correct. " : "Not quite. ") + why);
-    add("button", "Next").onclick = () => { n++; show(); };
-  }
-}
-$("subject").onchange = start;
-start();
+home();
 </script>
 </body>
 </html>
