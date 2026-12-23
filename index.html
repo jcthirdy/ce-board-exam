@@ -67,11 +67,12 @@ footer{text-align:center;padding:32px 20px;color:var(--mute);font-size:.85rem}
 <script src="questions.js"></script>
 <script src="generator.js"></script>
 <script>
-// Listed in exam schedule order. Item counts follow the PRC table of specifications (2022).
+// Listed in exam schedule order. "when" is the real board exam schedule; "minutes" is the time given here,
+// at the same minutes per item as the real exam. Item counts are in generator.js.
 const SUBJECTS = [
-  { key: "Structural", short: "Structural", name: "Principles of Structural Analysis and Design", weight: 35, hours: 6, when: "Day 1, 8:00 AM to 2:00 PM" },
-  { key: "Math & Surveying", short: "Math and Surveying", name: "Applied Math, Surveying, Transportation and Construction Management", weight: 35, hours: 5, when: "Day 2, 8:00 AM to 1:00 PM" },
-  { key: "Hydraulics & Geotech", short: "Hydraulics and Geotech", name: "Hydraulics and Principles of Geotechnical Engineering", weight: 30, hours: 4, when: "Day 2, 2:00 PM to 6:00 PM" }
+  { key: "Structural", short: "Structural", name: "Principles of Structural Analysis and Design", weight: 35, minutes: 120, when: "Day 1, 8:00 AM to 2:00 PM" },
+  { key: "Math & Surveying", short: "Math and Surveying", name: "Applied Math, Surveying, Transportation and Construction Management", weight: 35, minutes: 100, when: "Day 2, 8:00 AM to 1:00 PM" },
+  { key: "Hydraulics & Geotech", short: "Hydraulics and Geotech", name: "Hydraulics and Principles of Geotechnical Engineering", weight: 30, minutes: 120, when: "Day 2, 2:00 PM to 6:00 PM" }
 ];
 // Beep every second once this many seconds are left.
 const WARN = 20;
@@ -86,6 +87,9 @@ const el = (parent, tag, text, cls) => { const e = document.createElement(tag); 
 const btn = (parent, text, action, cls) => { const b = el(parent, "button", text, cls); b.type = "button"; b.onclick = action; return b; };
 const two = x => String(x).padStart(2, "0");
 const clockText = sec => sec >= 3600 ? Math.floor(sec / 3600) + ":" + two(Math.floor(sec / 60) % 60) + ":" + two(sec % 60) : Math.floor(sec / 60) + ":" + two(sec % 60);
+const timeText = min => [Math.floor(min / 60) ? Math.floor(min / 60) + " hr" : "", min % 60 ? (min % 60) + " min" : ""].filter(Boolean).join(" ");
+// Change this when the item counts change, so older saved scores and unfinished exams are not mixed in.
+const FORMAT = "25-each";
 const scores = {};
 let clock = null;
 
@@ -99,15 +103,15 @@ function load() {
 }
 function loadRest() {
   const s = read(SCORE_STORE);
-  if (s && s.set === saved.set && s.mode === "full") {
+  if (s && s.set === saved.set && s.mode === FORMAT) {
     SUBJECTS.forEach(x => { const r = s.scores[x.key]; if (r && typeof r.pct === "number") scores[x.key] = r; });
   }
   const n = read(NAME_STORE);
   if (typeof n === "string") userName = n;
   const p = read(PROGRESS_STORE);
-  if (p && p.set === saved.set && p.mode === "full" && Array.isArray(p.questions)) progress = p;
+  if (p && p.set === saved.set && p.mode === FORMAT && Array.isArray(p.questions)) progress = p;
 }
-const saveScores = () => store(SCORE_STORE, { set: saved.set, mode: "full", scores });
+const saveScores = () => store(SCORE_STORE, { set: saved.set, mode: FORMAT, scores });
 const clearScores = () => { for (const key in scores) delete scores[key]; saveScores(); };
 const dropProgress = () => { progress = null; store(PROGRESS_STORE, null); };
 const usedThisWeek = () => saved.used.filter(t => Date.now() - t < WEEK);
@@ -181,8 +185,8 @@ function home() {
   el(h, "a", "Community blog and suggestions", "blog").href = "#community";
   const stats = el(h, "div", "", "stats");
   const totalItems = SUBJECTS.reduce((t, s) => t + COUNTS[s.key], 0);
-  const totalHours = SUBJECTS.reduce((t, s) => t + s.hours, 0);
-  [[SUBJECTS.length, "subjects"], [totalItems, "items per exam"], [totalHours + " hrs", "exam time"]].forEach(([n, label]) => {
+  const totalMinutes = SUBJECTS.reduce((t, s) => t + s.minutes, 0);
+  [[SUBJECTS.length, "subjects"], [totalItems, "items per exam"], [timeText(totalMinutes), "exam time"]].forEach(([n, label]) => {
     const d = el(stats, "div"); el(d, "b", String(n)); el(d, "span", label);
   });
 
@@ -212,7 +216,7 @@ function home() {
     btn(go, "Start over", restart);
   } else {
     el(go, "strong", "Day 1 Structural, Day 2 morning Math, Day 2 afternoon Hydraulics");
-    el(go, "div", "200 items. You can rest between subjects.", "muted");
+    el(go, "div", "75 items. You can rest between subjects.", "muted");
     btn(go, "Start exam", start, "primary");
   }
   const used = usedThisWeek(), left = Math.max(0, LIMIT - used.length);
@@ -223,9 +227,9 @@ function home() {
 
   el(main, "h2", "Exam schedule");
   const table = el(el(main, "div", "", "scroll"), "table");
-  [["Schedule", "Subject", "Items", "Time"],
-   ["Day 1, 7:00 to 7:45 AM", "Forms and calculator inspection", "none", "45 min"],
-   ...SUBJECTS.map(s => [s.when, s.name, String(COUNTS[s.key]), s.hours + " hours"])].forEach((cells, i) => {
+  [["Board exam schedule", "Subject", "Items here", "Time here"],
+   ["Day 1, 7:00 to 7:45 AM", "Forms and calculator inspection", "none", "none"],
+   ...SUBJECTS.map(s => [s.when, s.name, String(COUNTS[s.key]), timeText(s.minutes)])].forEach((cells, i) => {
     const tr = el(table, "tr");
     cells.forEach(t => el(tr, i ? "td" : "th", t));
   });
@@ -288,10 +292,10 @@ function exam(s, resume) {
   clearInterval(clock);
   const set = resume ? resume.questions : shuffle(itemsOf(s).slice()).slice(0, COUNTS[s.key])
     .map(q => ({ text: q[1], correct: q[2][0], choices: shuffle([...q[2]]), why: q[3], picked: null, seen: false }));
-  const limit = s.hours * 3600, end = resume ? resume.end : Date.now() + limit * 1000;
+  const limit = s.minutes * 60, end = resume ? resume.end : Date.now() + limit * 1000;
   let n = resume ? resume.n : 0, onlySkipped = false, lastBeep = null, top, timer, fill;
 
-  const keep = () => { progress = { set: saved.set, mode: "full", key: s.key, end, n, questions: set }; store(PROGRESS_STORE, progress); };
+  const keep = () => { progress = { set: saved.set, mode: FORMAT, key: s.key, end, n, questions: set }; store(PROGRESS_STORE, progress); };
   const secondsLeft = () => Math.max(0, Math.ceil((end - Date.now()) / 1000));
   function paint() {
     const sec = secondsLeft();

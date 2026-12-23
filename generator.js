@@ -88,7 +88,7 @@ const TEMPLATES = {
     r => { const q = r(0.5, 8, 0.25); return [`Critical depth for a unit discharge of ${q} m²/s?`, (q * q / G) ** (1 / 3), "m", 3, [Math.sqrt(q * q / G), q / G, (q / G) ** (1 / 3)], `yc = (q²/g)^(1/3)`]; }
   ]
 };
-const COUNTS = { "Structural": 75, "Math & Surveying": 75, "Hydraulics & Geotech": 50 };
+const COUNTS = { "Structural": 25, "Math & Surveying": 25, "Hydraulics & Geotech": 25 };
 
 function choicesFor(answer, unit, decimals, wrongs) {
   const show = v => v.toFixed(decimals) + (unit === "%" ? "%" : unit ? " " + unit : "");
