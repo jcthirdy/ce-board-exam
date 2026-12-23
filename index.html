@@ -25,6 +25,8 @@ h2{text-align:center;margin:40px 0 20px}
 .muted{color:var(--mute);font-size:.92rem}
 button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:13px 18px}
 button:hover{border-color:var(--blue)}
+button:disabled{cursor:default;opacity:.5;border-color:var(--line)}
+.setbar{margin-bottom:16px;text-align:center}
 .primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
 .quiz{max-width:640px;margin:0 auto;padding:16px 20px 40px}
 .top{position:sticky;top:0;background:var(--bg);padding:12px 0;z-index:1}
@@ -53,12 +55,39 @@ const SUBJECTS = [
 ];
 // Countdown per question, in seconds. Change this number to give more or less time.
 const SECONDS = 60;
+// Question sets, and how many times a reviewee may switch sets in any 7 days.
+const SETS = ["A", "B", "C"];
+const LIMIT = 2;
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+const STORE = "ce-mock-set";
 const app = document.getElementById("app");
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const el = (parent, tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; parent.appendChild(e); return e; };
 const scores = {};
 let clock = null;
-const itemsOf = s => QUESTIONS.filter(q => q[0] === s.key);
+
+// Saved in this browser only, so the current set and the limit survive a page reload.
+let saved = { set: 0, used: [] };
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE));
+    if (s && SETS[s.set] && Array.isArray(s.used)) saved = s;
+  } catch (e) {}
+}
+const usedThisWeek = () => saved.used.filter(t => Date.now() - t < WEEK);
+const currentSet = () => QUESTIONS.filter(q => (q[4] || "A") === SETS[saved.set]);
+const itemsOf = s => currentSet().filter(q => q[0] === s.key);
+
+function newSet() {
+  load();
+  const used = usedThisWeek();
+  if (used.length >= LIMIT) return home();
+  if (!confirm("Switch to a new set of questions? This uses 1 of your " + LIMIT + " refreshes for the week and clears your scores.")) return;
+  saved = { set: (saved.set + 1) % SETS.length, used: [...used, Date.now()] };
+  try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (e) {}
+  for (const key in scores) delete scores[key];
+  home();
+}
 
 function home() {
   clearInterval(clock);
@@ -75,6 +104,13 @@ function home() {
 
   const main = el(app, "section", "", "wrap"); main.id = "subjects";
   el(main, "h2", "Pick a subject");
+  const used = usedThisWeek(), left = Math.max(0, LIMIT - used.length);
+  const bar = el(main, "div", "", "card setbar");
+  el(bar, "strong", "Question Set " + SETS[saved.set]);
+  el(bar, "div", left ? left + " of " + LIMIT + " refreshes left this week" : "No refreshes left. Next one: " + new Date(Math.min(...used) + WEEK).toLocaleString(), "muted");
+  const refresh = el(bar, "button", "Get a new set of questions");
+  refresh.disabled = !left;
+  refresh.onclick = newSet;
   const grid = el(main, "div", "", "grid");
   SUBJECTS.forEach(s => {
     const c = el(grid, "article", "", "card");
@@ -153,6 +189,7 @@ function exam(s) {
   }
   show();
 }
+load();
 home();
 </script>
 </body>

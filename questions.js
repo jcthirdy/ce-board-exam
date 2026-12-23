@@ -1,4 +1,5 @@
-// Format: [subject, question, [choices, correct one FIRST], explanation]
+// Format: [subject, question, [choices, correct one FIRST], explanation, set]
+// The set is "A", "B" or "C". A question with no set goes into Set A.
 const QUESTIONS = [
  ["Math & Surveying","A distance measured as 100 m with a 30 m tape that is actually 30.05 m long. What is the true distance?",["100.17 m","99.83 m","100.05 m","99.95 m"],"True = 100 × 30.05 / 30 = 100.17 m"],
  ["Math & Surveying","Combined curvature and refraction correction for a 2 km sight distance?",["0.27 m","0.135 m","0.31 m","0.54 m"],"h = 0.0675K² = 0.0675 × 4 = 0.27 m"],
@@ -14,5 +15,37 @@ const QUESTIONS = [
  ["Structural","Maximum moment of a 6 m simple beam carrying 10 kN/m over the whole span?",["45 kN·m","30 kN·m","60 kN·m","90 kN·m"],"M = wL²/8 = 10 × 36 / 8 = 45 kN·m"],
  ["Structural","Maximum moment of a 3 m cantilever with a 5 kN load at the free end?",["15 kN·m","7.5 kN·m","5 kN·m","45 kN·m"],"M = PL = 5 × 3 = 15 kN·m"],
  ["Structural","Axial stress from a 100 kN load on a 2000 mm² section?",["50 MPa","5 MPa","20 MPa","200 MPa"],"σ = P/A = 100,000 N / 2000 mm² = 50 MPa"],
- ["Structural","Theoretical effective length factor K for a column fixed at one end and free at the other?",["2.0","0.5","0.7","1.0"],"A flagpole-type column has K = 2.0"]
+ ["Structural","Theoretical effective length factor K for a column fixed at one end and free at the other?",["2.0","0.5","0.7","1.0"],"A flagpole-type column has K = 2.0"],
+
+ ["Math & Surveying","Level stadia sight with K = 100, C = 0 and a rod intercept of 1.25 m. What is the distance?",["125.00 m","12.50 m","100.00 m","126.25 m"],"D = Ks + C = 100 × 1.25 = 125 m","B"],
+ ["Math & Surveying","BM elevation is 100.000 m, backsight 1.525 m and foresight 0.875 m. Elevation of the new point?",["100.650 m","99.350 m","102.400 m","101.525 m"],"Elev = 100.000 + 1.525 − 0.875 = 100.650 m","B"],
+ ["Math & Surveying","What are the roots of x² − 5x + 6 = 0?",["2 and 3","−2 and −3","1 and 6","−1 and 6"],"(x − 2)(x − 3) = 0","B"],
+ ["Math & Surveying","Traffic density is 40 veh/km and space mean speed is 50 km/h. What is the flow?",["2000 veh/h","200 veh/h","1.25 veh/h","90 veh/h"],"q = k × v = 40 × 50 = 2000 veh/h","B"],
+ ["Math & Surveying","PERT: optimistic 4 days, most likely 6 days, pessimistic 14 days. Expected time?",["7 days","6 days","8 days","12 days"],"te = (a + 4m + b) / 6 = (4 + 24 + 14) / 6 = 7 days","B"],
+ ["Hydraulics & Geotech","Water flows at 2 m/s in a full 200 mm diameter pipe. What is the discharge?",["0.063 m³/s","0.031 m³/s","0.251 m³/s","0.400 m³/s"],"Q = AV = (π × 0.2² / 4) × 2 = 0.063 m³/s","B"],
+ ["Hydraulics & Geotech","Ideal velocity from an orifice under a 5 m head?",["9.90 m/s","7.00 m/s","49.05 m/s","4.95 m/s"],"v = √(2gh) = √(2 × 9.81 × 5) = 9.90 m/s","B"],
+ ["Hydraulics & Geotech","Buoyant force on a 0.5 m³ object fully submerged in fresh water?",["4.91 kN","0.50 kN","9.81 kN","2.45 kN"],"F = γV = 9.81 × 0.5 = 4.91 kN","B"],
+ ["Hydraulics & Geotech","Moist unit weight is 18 kN/m³ at 12% water content. Dry unit weight?",["16.07 kN/m³","15.84 kN/m³","20.16 kN/m³","17.88 kN/m³"],"γd = γ / (1 + w) = 18 / 1.12 = 16.07 kN/m³","B"],
+ ["Hydraulics & Geotech","Seepage with k = 2×10⁻⁵ m/s, i = 0.5 and A = 10 m². What is the flow?",["1.0×10⁻⁴ m³/s","4.0×10⁻⁴ m³/s","1.0×10⁻⁵ m³/s","4.0×10⁻⁶ m³/s"],"Darcy: q = kiA = 2×10⁻⁵ × 0.5 × 10 = 1.0×10⁻⁴ m³/s","B"],
+ ["Hydraulics & Geotech","Water table at the ground surface and γsat = 19.81 kN/m³. Effective stress at 4 m depth?",["40.00 kPa","79.24 kPa","39.24 kPa","118.48 kPa"],"σ' = (19.81 − 9.81) × 4 = 40 kPa","B"],
+ ["Structural","Maximum moment of an 8 m simple beam with a 20 kN load at midspan?",["40 kN·m","20 kN·m","80 kN·m","160 kN·m"],"M = PL/4 = 20 × 8 / 4 = 40 kN·m","B"],
+ ["Structural","A 10 m simple beam carries 30 kN at 4 m from the left support. Left reaction?",["18 kN","12 kN","15 kN","30 kN"],"R = 30 × 6 / 10 = 18 kN","B"],
+ ["Structural","Section modulus of a rectangle 200 mm wide and 300 mm deep (bending about the horizontal axis)?",["3.0×10⁶ mm³","4.5×10⁸ mm³","9.0×10⁶ mm³","2.0×10⁶ mm³"],"S = bh²/6 = 200 × 300² / 6 = 3.0×10⁶ mm³","B"],
+ ["Structural","A 2 m bar with A = 500 mm² and E = 200 GPa carries 50 kN in tension. Elongation?",["1.0 mm","0.5 mm","2.0 mm","10.0 mm"],"δ = PL/AE = (50,000 × 2000) / (500 × 200,000) = 1.0 mm","B"],
+
+ ["Math & Surveying","Area of a triangular lot with sides 30 m, 40 m and 50 m?",["600 m²","1200 m²","750 m²","1000 m²"],"It is a right triangle: A = 30 × 40 / 2 = 600 m²","C"],
+ ["Math & Surveying","A 50.00 m slope distance is measured at a 20° vertical angle. Horizontal distance?",["46.98 m","17.10 m","53.21 m","50.00 m"],"H = 50 cos 20° = 46.98 m","C"],
+ ["Math & Surveying","A road rises 6 m over a horizontal distance of 150 m. What is the grade?",["4%","25%","0.4%","9%"],"Grade = 6 / 150 × 100 = 4%","C"],
+ ["Math & Surveying","Evaluate the integral of 2x dx from 0 to 3.",["9","6","18","3"],"x² from 0 to 3 = 9","C"],
+ ["Math & Surveying","Minimum curve radius for V = 60 km/h, e = 0.07 and f = 0.15?",["128.85 m","188.98 m","283.46 m","405.00 m"],"R = V² / [127(e + f)] = 3600 / (127 × 0.22) = 128.85 m","C"],
+ ["Hydraulics & Geotech","Manning velocity for n = 0.013, R = 0.5 m and S = 0.001?",["1.53 m/s","0.86 m/s","2.43 m/s","0.02 m/s"],"V = (1/n) R^(2/3) S^(1/2) = 1.53 m/s","C"],
+ ["Hydraulics & Geotech","Hydraulic radius of a rectangular channel 4 m wide flowing 1 m deep?",["0.67 m","1.00 m","0.80 m","0.40 m"],"R = A/P = 4 / (4 + 2 × 1) = 0.67 m","C"],
+ ["Hydraulics & Geotech","Water power for Q = 0.1 m³/s under a 20 m head?",["19.62 kW","2.00 kW","196.20 kW","9.81 kW"],"P = γQH = 9.81 × 0.1 × 20 = 19.62 kW","C"],
+ ["Hydraulics & Geotech","A soil has a liquid limit of 45 and a plastic limit of 20. Plasticity index?",["25","65","20","2.25"],"PI = LL − PL = 45 − 20 = 25","C"],
+ ["Hydraulics & Geotech","Field dry unit weight is 17.1 kN/m³ and the maximum is 18.0 kN/m³. Relative compaction?",["95%","105%","90%","85%"],"RC = 17.1 / 18.0 × 100 = 95%","C"],
+ ["Hydraulics & Geotech","Rankine passive earth pressure coefficient for φ = 30° (level backfill)?",["3","1/3","1","2"],"Kp = (1 + sin φ) / (1 − sin φ) = 1.5 / 0.5 = 3","C"],
+ ["Structural","A 5 m fixed-ended beam carries 12 kN/m over the whole span. Moment at each end?",["25 kN·m","37.5 kN·m","12.5 kN·m","30 kN·m"],"M = wL²/12 = 12 × 25 / 12 = 25 kN·m","C"],
+ ["Structural","Centroidal moment of inertia of a rectangle 100 mm wide and 200 mm deep (horizontal axis)?",["6.67×10⁷ mm⁴","2.67×10⁸ mm⁴","1.67×10⁷ mm⁴","2.00×10⁶ mm⁴"],"I = bh³/12 = 100 × 200³ / 12 = 6.67×10⁷ mm⁴","C"],
+ ["Structural","Maximum shear in a 6 m simple beam carrying 8 kN/m over the whole span?",["24 kN","48 kN","36 kN","12 kN"],"V = wL/2 = 8 × 6 / 2 = 24 kN","C"],
+ ["Structural","Fixed-end moment of a 3 m cantilever carrying 4 kN/m over its whole length?",["18 kN·m","36 kN·m","12 kN·m","4.5 kN·m"],"M = wL²/2 = 4 × 9 / 2 = 18 kN·m","C"]
 ];
