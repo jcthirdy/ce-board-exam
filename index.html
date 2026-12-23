@@ -39,6 +39,9 @@ button:disabled{cursor:default;opacity:.5;border-color:var(--line)}
 .choice{display:block;width:100%;margin:10px 0;text-align:left}
 .picked{background:#dfe9ff;border-color:var(--blue);box-shadow:0 0 0 2px var(--blue) inset}
 .result{margin:12px 0}.right{color:#146c2e}.wrong{color:#b3261e}
+a.button{margin-top:auto;text-align:center;text-decoration:none;border-radius:12px;padding:13px 18px;color:#fff}
+.post{white-space:pre-wrap;overflow-wrap:anywhere}
+.blog{display:block;margin-top:18px;color:#fff}
 footer{text-align:center;padding:32px 20px;color:var(--mute);font-size:.85rem}
 </style>
 </head>
@@ -97,6 +100,7 @@ function home() {
   el(h, "h1", "Civil Engineering Mock Board Exam");
   el(h, "p", "Practice under pressure. Every question has its own countdown, and when it hits zero you move to the next one.");
   el(h, "a", "Start reviewing", "cta").href = "#subjects";
+  el(h, "a", "Community blog and suggestions", "blog").href = "#community";
   const stats = el(h, "div", "", "stats");
   [[SUBJECTS.length, "subjects"], [QUESTIONS.length, "questions"], [SECONDS + "s", "per question"]].forEach(([n, label]) => {
     const d = el(stats, "div"); el(d, "b", String(n)); el(d, "span", label);
@@ -133,6 +137,49 @@ function home() {
     const c = el(how, "article", "", "card"); el(c, "h3", t); el(c, "div", d, "muted");
   });
   el(main, "p", "Passing: general average of 70%, with no subject below 50%. The per-question countdown is for practice and is not a PRC rule.", "muted");
+  community(main);
+}
+
+// Blog posts and suggestions are GitHub issues, so the site needs no server and stores no passwords.
+// Only posts that the site owner has labelled "approved" are shown here.
+const REPO = "jcthirdy/ce-board-exam";
+let posts = null;
+function community(main) {
+  el(main, "h2", "Community blog and suggestions").id = "community";
+  const actions = el(main, "div", "", "grid");
+  [["Write a blog post", "Share a study tip or your review story.", "[Blog] "],
+   ["Send a suggestion", "Report a wrong answer or ask for a feature.", "[Suggestion] "]].forEach(([title, desc, prefix]) => {
+    const c = el(actions, "article", "", "card");
+    el(c, "h3", title);
+    el(c, "div", desc, "muted");
+    link(c, title, "https://github.com/" + REPO + "/issues/new?title=" + encodeURIComponent(prefix), "button primary");
+  });
+  const note = el(main, "p", "Posting needs a free GitHub account. Posts are public and appear here after approval. Do not include private information. ", "muted");
+  link(note, "Sign up for GitHub", "https://github.com/signup");
+  const list = el(main, "div", "", "posts");
+  const fill = () => {
+    list.textContent = "";
+    if (!posts.length) return el(list, "p", "No posts yet. Be the first to write one.", "muted");
+    posts.forEach(p => {
+      const c = el(list, "article", "", "card result");
+      el(c, "h3", p.title);
+      el(c, "div", "By " + p.user.login + " · " + new Date(p.created_at).toLocaleDateString(), "muted");
+      const body = p.body || "";
+      el(c, "div", body.length > 400 ? body.slice(0, 400) + "…" : body, "post");
+      link(c, "Read and comment", "https://github.com/" + REPO + "/issues/" + Number(p.number));
+    });
+  };
+  if (posts) return fill();
+  el(list, "p", "Loading posts…", "muted");
+  fetch("https://api.github.com/repos/" + REPO + "/issues?labels=approved&state=all&per_page=10")
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(data => { posts = data.filter(p => !p.pull_request); fill(); })
+    .catch(() => { list.textContent = ""; link(list, "Posts could not load. See them on GitHub.", "https://github.com/" + REPO + "/issues?q=label%3Aapproved"); });
+}
+function link(parent, text, href, cls) {
+  const a = el(parent, "a", text, cls);
+  a.href = href; a.target = "_blank"; a.rel = "noopener";
+  return a;
 }
 
 function exam(s) {
